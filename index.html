@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>redBus Web Alternative - Real Layout</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f8f9fa; }
+        .rb-red { background-color: #d84e55; }
+        .seat { border: 1.5px solid #cbd5e1; border-radius: 6px; position: relative; background: white; }
+        .seat::after { content: ''; position: absolute; top: 2px; right: 2px; width: 4px; height: 70%; background: #f1f5f9; border-radius: 2px; }
+        .seat.selected { background-color: #10b981 !important; border-color: #059669; color: white; }
+        .seat.occupied { background-color: #e2e8f0 !important; border-color: #cbd5e1; cursor: not-allowed; }
+        .seat-sleeper { height: 75px !important; border-radius: 10px; }
+        .seat-sleeper::after { height: 20%; width: 80%; top: auto; bottom: 4px; left: 10%; }
+        .page { display: none; }
+        .page.active { display: block; }
+        .nav-active { color: #d84e55 !important; }
+    </style>
+</head>
+<body class="pb-24">
+
+    <header class="rb-red p-4 sticky top-0 z-50 text-white shadow-md">
+        <div class="container mx-auto flex justify-between items-center max-w-md">
+            <div class="flex items-center gap-2">
+                <span class="font-black italic text-xl tracking-tighter">redBus</span>
+                <span class="text-[10px] bg-white/20 px-2 py-0.5 rounded font-bold uppercase">Pro 2026</span>
+            </div>
+            <div id="route-indicator" class="text-[10px] font-bold opacity-80 truncate max-w-[150px]">Pilih Rute</div>
+        </div>
+    </header>
+
+    <div id="search-page" class="page active container mx-auto max-w-md p-4">
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 mb-6">
+            <div class="space-y-3">
+                <div class="flex items-center gap-3 bg-slate-50 p-3 rounded-xl">
+                    <span class="text-lg">🏙️</span>
+                    <select id="origin" class="w-full bg-transparent font-bold text-slate-700 outline-none">
+                        <option>Jakarta / Bekasi</option>
+                        <option>Medan (Sumatera Utara)</option>
+                        <option>Surabaya / Malang</option>
+                    </select>
+                </div>
+                <div class="flex items-center gap-3 bg-slate-50 p-3 rounded-xl">
+                    <span class="text-lg">📍</span>
+                    <select id="destination" onchange="renderBuses()" class="w-full bg-transparent font-bold text-slate-700 outline-none">
+                        <option value="jawa">LINTAS JAWA (Surabaya/Solo)</option>
+                        <option value="sumatera-akap">TRANS SUMATERA (Padang/Medan)</option>
+                        <option value="sumatera-akdp">SUMATERA AKDP (Intra-Provinsi)</option>
+                        <option value="bali">BALI (Denpasar)</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div id="bus-list" class="space-y-4"></div>
+    </div>
+
+    <div id="seat-page" class="page container mx-auto max-w-md p-4">
+        <div class="bg-white rounded-3xl p-6 shadow-xl border border-slate-100">
+            <button onclick="navigate('search')" class="mb-4 text-slate-400 font-bold text-xs uppercase">← Kembali</button>
+            
+            <div class="mb-8">
+                <h2 id="bus-name" class="text-2xl font-black italic uppercase text-slate-800 leading-none">PO NAME</h2>
+                <p id="bus-info" class="text-[10px] font-bold text-red-500 uppercase mt-2 tracking-widest"></p>
+            </div>
+
+            <div class="bg-slate-100 rounded-[50px] p-6 border-4 border-slate-200 relative shadow-inner mb-8">
+                <div class="flex justify-between items-center mb-10 px-2">
+                    <div class="w-10 h-10 bg-slate-400 rounded-full flex items-center justify-center border-4 border-slate-500">
+                        <div class="w-1 h-6 bg-slate-700 rotate-45 rounded-full"></div>
+                    </div>
+                    <div class="bg-slate-300 px-4 py-1 rounded-full text-[8px] font-black text-slate-500 uppercase">Pintu</div>
+                </div>
+
+                <div id="seat-grid" class="grid gap-3"></div>
+
+                <div class="mt-10 border-t-2 border-slate-300 pt-4 flex justify-between px-4">
+                    <div class="w-10 h-10 bg-slate-300 rounded flex items-center justify-center text-[8px] font-black text-slate-500">MESIN</div>
+                    <div class="w-10 h-10 bg-blue-100 border border-blue-200 rounded flex items-center justify-center text-[8px] font-black text-blue-400">WC</div>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between bg-slate-50 p-4 rounded-2xl">
+                <div>
+                    <p class="text-[10px] font-bold text-slate-400 uppercase">Total Bayar</p>
+                    <p id="price-display" class="text-xl font-black text-slate-900">Rp 0</p>
+                </div>
+                <button onclick="processTicket()" class="bg-red-500 text-white px-8 py-4 rounded-2xl font-black shadow-lg shadow-red-200 active:scale-95 transition">PESAN</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="ticket-page" class="page container mx-auto max-w-md p-4">
+        <h2 class="text-xl font-black italic mb-6">TIKET SAYA</h2>
+        <div id="ticket-container" class="space-y-4">
+            <p class="text-center py-20 text-slate-400 font-bold text-sm">Belum ada perjalanan.</p>
+        </div>
+    </div>
+
+    <nav class="fixed bottom-0 left-0 right-0 bg-white border-t h-20 flex justify-around items-center z-50">
+        <button onclick="navigate('search')" class="flex flex-col items-center gap-1 text-slate-400">
+            <span class="text-xl">🔍</span>
+            <span class="text-[9px] font-bold uppercase">Cari</span>
+        </button>
+        <button onclick="navigate('ticket')" class="flex flex-col items-center gap-1 text-slate-400">
+            <span class="text-xl">🎟️</span>
+            <span class="text-[9px] font-bold uppercase">Tiket</span>
+        </button>
+    </nav>
+
+    <script>
+        const buses = [
+            // JAWA & BALI
+            { po: "Rosalia Indah", route: "jawa", class: "First Class", layout: "1-2", price: 550000, img: "https://placehold.co/100x60/e67e22/white?text=Rosalia" },
+            { po: "Juragan 99", route: "jawa", class: "Sleeper Class", layout: "1-1", price: 680000, img: "https://placehold.co/100x60/1a1a1a/white?text=J99" },
+            { po: "Haryanto", route: "jawa", class: "Executive", layout: "2-2", price: 320000, img: "https://placehold.co/100x60/222/white?text=HR" },
+            { po: "Gunung Harta", route: "bali", class: "Super Executive", layout: "1-2", price: 620000, img: "https://placehold.co/100x60/27ae60/white?text=GH" },
+            { po: "Tami Jaya", route: "bali", class: "Sleeper", layout: "1-1", price: 580000, img: "https://placehold.co/100x60/f1c40f/black?text=Tami+Jaya" },
+
+            // SUMATERA AKAP
+            { po: "Sempati Star", route: "sumatera-akap", class: "Sleeper", layout: "1-1", price: 920000, img: "https://placehold.co/100x60/f1c40f/black?text=Sempati" },
+            { po: "ANS", route: "sumatera-akap", class: "Royal Class", layout: "1-2", price: 650000, img: "https://placehold.co/100x60/2980b9/white?text=ANS" },
+            { po: "PMTOH", route: "sumatera-akap", class: "Executive", layout: "2-2", price: 750000, img: "https://placehold.co/100x60/1e293b/white?text=PMTOH" },
+            { po: "NPM", route: "sumatera-akap", class: "Sutan Class", layout: "2-2", price: 550000, img: "https://placehold.co/100x60/ca8a04/white?text=NPM" },
+
+            // SUMATERA AKDP
+            { po: "Sintra", route: "sumatera-akdp", class: "Patas", layout: "2-2", price: 65000, img: "https://placehold.co/100x60/34495e/white?text=Sintra" },
+            { po: "Transport Express", route: "sumatera-akdp", class: "Executive", layout: "2-2", price: 50000, img: "https://placehold.co/100x60/991b1b/white?text=Transport" }
+        ];
+
+        let selected = null;
+
+        function navigate(id) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById(id + '-page').classList.add('active');
+        }
+
+        function renderBuses() {
+            const dest = document.getElementById('destination').value;
+            const list = document.getElementById('bus-list');
+            list.innerHTML = '';
+            
+            const filtered = buses.filter(b => b.route === dest);
+            filtered.forEach(bus => {
+                list.innerHTML += `
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-4 active:scale-95 transition" onclick="openSeats('${bus.po}', '${bus.class}', '${bus.layout}', ${bus.price})">
+                        <img src="${bus.img}" class="w-16 h-12 rounded-lg object-cover">
+                        <div class="flex-1">
+                            <h3 class="font-black text-slate-800 text-sm uppercase italic">${bus.po}</h3>
+                            <p class="text-[9px] font-bold text-slate-400 uppercase">${bus.class} (${bus.layout})</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-red-500 font-black text-sm italic">Rp ${bus.price.toLocaleString()}</p>
+                            <p class="text-[8px] font-bold text-slate-300">PILIH KURSI</p>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function openSeats(po, cl, layout, price) {
+            selected = { po, cl, price };
+            document.getElementById('bus-name').innerText = po;
+            document.getElementById('bus-info').innerText = `${cl} • FORMATION ${layout}`;
+            document.getElementById('price-display').innerText = 'Rp 0';
+            
+            const grid = document.getElementById('seat-grid');
+            grid.innerHTML = '';
+
+            if(layout === "2-2") {
+                grid.className = "grid grid-cols-5 gap-3"; // 2 kursi - gang - 2 kursi
+                for(let i=1; i<=28; i++) {
+                    if(i % 5 === 3) grid.innerHTML += `<div></div>`; // Gang tengah
+                    else createSeat(grid, i, false);
+                }
+            } else if(layout === "1-2") {
+                grid.className = "grid grid-cols-4 gap-3"; // 1 kursi - gang - 2 kursi
+                for(let i=1; i<=21; i++) {
+                    if(i % 4 === 2) grid.innerHTML += `<div></div>`; // Gang tengah
+                    else createSeat(grid, i, false);
+                }
+            } else if(layout === "1-1") {
+                grid.className = "grid grid-cols-3 gap-3"; // 1 kursi - gang - 1 kursi (Sleeper)
+                for(let i=1; i<=12; i++) {
+                    if(i % 3 === 2) grid.innerHTML += `<div></div>`; // Gang tengah
+                    else createSeat(grid, i, true);
+                }
+            }
+            navigate('seat');
+        }
+
+        function createSeat(container, id, isSleeper) {
+            const occ = Math.random() > 0.7;
+            container.innerHTML += `
+                <div onclick="${occ ? '' : 'selectSeat(this)'}" 
+                    class="seat ${occ ? 'occupied' : ''} ${isSleeper ? 'seat-sleeper' : 'h-10'} flex items-center justify-center text-[10px] font-bold text-slate-400">
+                    ${id}
+                </div>`;
+        }
+
+        function selectSeat(el) {
+            document.querySelectorAll('.seat').forEach(s => s.classList.remove('selected'));
+            el.classList.add('selected');
+            document.getElementById('price-display').innerText = `Rp ${selected.price.toLocaleString()}`;
+        }
+
+        function processTicket() {
+            if(document.getElementById('price-display').innerText === 'Rp 0') return alert('Pilih kursi dulu!');
+            
+            const container = document.getElementById('ticket-container');
+            if(container.querySelector('p')) container.innerHTML = '';
+            
+            const code = 'RBX-' + Math.floor(Math.random()*90000);
+            container.innerHTML += `
+                <div class="bg-white p-5 rounded-3xl border-l-8 border-red-500 shadow-lg relative">
+                    <div class="flex justify-between border-b border-dashed pb-4 mb-4">
+                        <div>
+                            <h4 class="font-black italic text-lg leading-none">${selected.po}</h4>
+                            <p class="text-[9px] font-bold text-slate-400 uppercase mt-1">${selected.cl}</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-xs font-black text-green-500">PAID</p>
+                        </div>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <p class="text-[8px] font-bold text-slate-300 uppercase">Ticket ID</p>
+                            <p class="font-bold text-sm">${code}</p>
+                        </div>
+                        <img src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${code}" width="45">
+                    </div>
+                </div>
+            `;
+            alert('Pemesanan Berhasil!');
+            navigate('ticket');
+        }
+
+        renderBuses();
+    </script>
+</body>
+</html>
